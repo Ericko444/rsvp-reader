@@ -61,32 +61,32 @@ Implements PLAN.md. Tasks are ordered by dependency — do them in order.
 
 Implements the "Plan: Article History" section of PLAN.md and `docs/intent/article-history.md`. Do these in order.
 
-- [ ] Task: Add `HistoryEntry` type and history storage functions
+- [x] Task: Add `HistoryEntry` type and history storage functions
   - Acceptance: `HistoryEntry { url, title, wordCount, updatedAt }` added to `lib/types.ts`; `getHistory()` returns entries sorted most-recent-first; `upsertHistoryEntry({ url, title, wordCount })` adds a new entry or, if the URL already exists, updates it in place and moves it to the top (new `updatedAt`); existing `savePosition`/`getPosition` behavior is untouched
   - Verify: `npm test` passes new cases in `tests/storage.test.ts` covering round-trip, sort order (most-recent-first), and upsert-in-place for a repeated URL
   - Files: `src/lib/types.ts`, `src/lib/storage.ts`, `tests/storage.test.ts`
   - Dependencies: None
 
-- [ ] Task: Extract shared `fetchArticle` helper, refactor `UrlInput` to use it
+- [x] Task: Extract shared `fetchArticle` helper, refactor `UrlInput` to use it
   - Acceptance: `lib/api.ts` exports `fetchArticle(url): Promise<ExtractedArticle>` that calls `/api/extract` and throws a descriptive `Error` on failure (network failure or non-OK response); `UrlInput` is refactored to call it instead of doing its own `fetch`, with no change in its loading/error UI behavior
   - Verify: Manual check — paste a valid newsletter URL, confirm loading → success still works; paste an invalid URL, confirm the same error message still appears
   - Files: `src/lib/api.ts`, `src/components/UrlInput.tsx`
   - Dependencies: None (parallel with the storage task)
 
-- [ ] Task: Build `HistoryList` component
+- [x] Task: Build `HistoryList` component
   - Acceptance: Renders a list of entries (title + progress label, e.g. `"43% read"` or `"Finished"`), calls an `onSelect(url)` callback when an entry is clicked; renders nothing (no empty-state chrome) when the entries list is empty; component receives pre-computed progress per entry as a prop rather than reading storage itself
   - Verify: `npm test` passes new `tests/HistoryList.test.tsx` — renders fixture entries with expected labels, fires `onSelect` with the right URL on click, renders nothing for an empty list
   - Files: `src/components/HistoryList.tsx`, `src/App.css`, `tests/HistoryList.test.tsx`
   - Dependencies: `HistoryEntry` type (from the storage task)
 
-- [ ] Task: Wire history into `App.tsx`
+- [x] Task: Wire history into `App.tsx`
   - Acceptance: Article state stores `words: string[]` computed once at extraction time (not recomputed per render); every successful extraction (from `UrlInput` submit or a history-item click) upserts a history entry; the home screen renders `HistoryList` below `UrlInput`, sourced from `getHistory()` with progress computed per entry from `getPosition(url)`; clicking a history entry calls `fetchArticle`, shows a loading state while pending, and on success enters the reader view resumed at the saved position (via existing `getPosition`); a failed history-click extraction shows an inline error without crashing the home screen
   - Verify: Manual end-to-end — paste URL A, read partway, click "← New URL", confirm URL A appears in history with correct progress; click it, confirm playback resumes at the right word; open URL B, go back, click URL A again, confirm progress is still correct and URL A is sorted to the top
   - Files: `src/App.tsx`, `src/App.css`
   - Dependencies: All three tasks above
 
 ### Checkpoint: Article History complete
-- [ ] `npm test` passes (all suites, including new `storage.test.ts` and `HistoryList.test.tsx` cases)
-- [ ] `npm run build` succeeds
-- [ ] Full manual flow verified in-browser per the last task's acceptance criteria
+- [x] `npm test` passes (all suites, including new `storage.test.ts` and `HistoryList.test.tsx` cases)
+- [x] `npm run build` succeeds
+- [x] Full manual flow verified in-browser per the last task's acceptance criteria
 - [ ] Review with human before considering the feature done

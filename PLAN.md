@@ -69,3 +69,64 @@ If working with sub-agents or just mentally batching work:
 ## Open Question Before Tasks Phase
 
 None — spec's open questions were resolved (URL-keyed position, single-word chunking, error-message-only failure handling). Ready to break this into a task list unless you want to adjust the order or risk list above.
+
+---
+
+# Plan: Article History
+
+Implements `docs/intent/article-history.md`. Adds a clickable list of previously-opened articles to the home screen, so a returning user can resume a past read without re-pasting its URL.
+
+## Components
+
+1. **History storage** (`lib/storage.ts` additions) — `HistoryEntry` catalog (`url`, `title`, `wordCount`, `updatedAt`) persisted as one JSON array in `localStorage`, separate from the existing per-URL position store. `getHistory()` returns entries sorted most-recent-first; `upsertHistoryEntry()` updates-in-place-and-moves-to-top if the URL already exists.
+2. **Shared extraction call** (`lib/api.ts`) — `fetchArticle(url)` wraps the `/api/extract` fetch + error handling that currently lives inside `UrlInput`. Extracted so both the paste-URL form and a history-item click can trigger the same extraction path.
+3. **`HistoryList` component** — presentational list of history entries with a progress indicator per entry (`"43% read"` / `"Finished"`); calls back with the selected URL. Receives pre-computed progress from `App` rather than reading storage itself, to stay a pure/testable component.
+4. **`App.tsx` wiring** — computes `words` once at extraction time (instead of per-render) so word count is available for history; upserts a history entry on every successful extraction (both from `UrlInput` and from a history click); renders `HistoryList` on the home screen; handles the loading/error state for history-triggered extraction.
+
+## Dependencies Between Components
+
+```
+lib/types.ts (HistoryEntry)
+   │
+   ├──→ lib/storage.ts (getHistory / upsertHistoryEntry)
+   │        │
+   │        ├──→ HistoryList component (progress computed by App, not inside this component)
+   │        │
+   │        └──→ App.tsx wiring
+   │
+   └──→ lib/api.ts (fetchArticle) ──→ UrlInput refactor ──→ App.tsx wiring
+```
+
+- Storage additions and the `api.ts` extraction helper are independent of each other — can be built in either order.
+- `HistoryList` only needs the `HistoryEntry` type, not the storage functions directly.
+- `App.tsx` is the sync point: it needs storage, the shared fetch helper, and `HistoryList` all in place.
+
+## Implementation Order
+
+1. Add `HistoryEntry` type and `getHistory`/`upsertHistoryEntry` to `lib/storage.ts`, with unit tests — pure logic, no UI, cheapest to get right first (sort order and upsert-in-place are the fiddly bits).
+2. Extract `fetchArticle` into `lib/api.ts`, refactor `UrlInput` to use it — pure refactor, no behavior change, isolated checkpoint before anything depends on it.
+3. Build `HistoryList` as a standalone presentational component with its own unit test (pass in fixture entries, assert rendering + click callback) — not wired into `App` yet.
+4. Wire `App.tsx`: compute `words` once, upsert history on both extraction paths, render `HistoryList`, implement the history-click handler using `fetchArticle`.
+
+Rationale: the two new pieces of logic (storage upsert semantics, shared fetch helper) are validated in isolation first since they're the parts most likely to have edge-case bugs. `HistoryList` is built and tested without needing `App` to be ready. `App.tsx` wiring is last since it's the integration point that depends on everything else.
+
+## What Can Be Parallelized
+
+- Steps 1 (storage) and 2 (`api.ts`) are independent — could be done in parallel.
+- Step 3 (`HistoryList`) only depends on the type from step 1, not the storage functions — could start alongside step 2.
+- Step 4 (`App.tsx`) is the sync point — sequential, needs 1–3 done first.
+
+## Risks and Mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Progress shown in history could look stale if computed from a snapshot instead of live position | `HistoryList` progress is computed by `App` from `getPosition(url)` at render time (home screen only), not cached inside the history entry itself — so it's always current when the list is shown. |
+| Two localStorage stores (position + history catalog) could drift out of sync | Keep `savePosition`/`getPosition` as the single source of truth for position; history entries only ever store catalog metadata (title, wordCount, updatedAt), never index — nothing to reconcile. |
+| Unbounded history growth in localStorage | Explicitly out of scope per the confirmed intent doc — acceptable for v1 single-user use. |
+
+## Verification Checkpoints
+
+- **After step 1:** `npm test` passes new `storage.test.ts` cases for `getHistory`/`upsertHistoryEntry` (round-trip, sort order, upsert-in-place).
+- **After step 2:** Manual check — paste-URL flow in the browser behaves identically to before the refactor.
+- **After step 3:** `npm test` passes a new `HistoryList.test.tsx` (renders entries, shows progress, fires `onSelect` on click).
+- **After step 4 (final):** Manual end-to-end — paste URL A, read partway, go back, see it listed with correct progress; click it, confirm playback resumes at the right word; open URL B, go back, click URL A again, confirm it's still correct and now sorted to the top.

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { fetchArticle } from '../lib/api';
 import type { ExtractedArticle } from '../lib/types';
 
 export interface UrlInputProps {
@@ -20,20 +21,12 @@ export function UrlInput({ onExtracted }: UrlInputProps) {
     setError('');
 
     try {
-      const response = await fetch(`/api/extract?url=${encodeURIComponent(url.trim())}`);
-      const body = await response.json();
-
-      if (!response.ok) {
-        setStatus('error');
-        setError(body.error ?? 'Failed to extract this newsletter');
-        return;
-      }
-
+      const article = await fetchArticle(url.trim());
       setStatus('idle');
-      onExtracted(body as ExtractedArticle, url.trim());
-    } catch {
+      onExtracted(article, url.trim());
+    } catch (err) {
       setStatus('error');
-      setError('Failed to reach the extraction service');
+      setError(err instanceof Error ? err.message : 'Failed to extract this newsletter');
     }
   }
 

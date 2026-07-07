@@ -89,4 +89,4 @@ Implements the "Plan: Article History" section of PLAN.md and `docs/intent/artic
 - [x] `npm test` passes (all suites, including new `storage.test.ts` and `HistoryList.test.tsx` cases)
 - [x] `npm run build` succeeds
 - [x] Full manual flow verified in-browser per the last task's acceptance criteria
-- [ ] Review with human before considering the feature done
+- [x] Review with human before considering the feature done
